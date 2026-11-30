@@ -184,14 +184,21 @@ class LLMService:
                 }
 
             except Exception as e:
+                exc_type = type(e).__name__
+                raw_err = str(e)
+                # Redact API key if it appears in error messages to prevent credential leakage
+                clean_err = raw_err
+                if api_key and len(api_key) > 5:
+                    clean_err = clean_err.replace(api_key, "[REDACTED_API_KEY]")
                 print(
-                    f"LLM failure on {key_id}: {type(e).__name__}: {e}",
+                    f"LLM failure on {key_id} (Model: {model}) - {exc_type}: {clean_err}",
                     flush=True
                 )
                 fallback_attempts += 1
-                last_error = e
+                last_error = f"{exc_type}: {clean_err}"
                 continue
 
+        print(f"All {len(self.keys)} providers exhausted. Last failure: {last_error}", flush=True)
         raise AllKeysFailedException(f"All providers unavailable. Last error: {last_error}")
 
 class AllKeysFailedException(Exception):
